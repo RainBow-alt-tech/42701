@@ -216,3 +216,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# PyFlow 项目特定
+*.db
+*.db-journal
+backend/pyflow.db
+backend/pyflow.db-journal
+backend/app/scripts/uploads/
+backend/app/scripts/*.pyc
+frontend/node_modules/
+frontend/dist/
+backend/.env
