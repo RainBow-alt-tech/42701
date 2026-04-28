@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
@@ -211,3 +211,66 @@ async def list_workflow_runs(
     runs = run_result.scalars().all()
     
     return APIResponse(data=[WorkflowRunResponse.model_validate(r) for r in runs])
+
+
+@router.put("/{workflow_id}/steps", response_model=APIResponse[list[WorkflowStepResponse]])
+async def update_workflow_steps(
+    workflow_id: int,
+    steps_data: List[WorkflowStepCreate],
+    db: AsyncSession = Depends(get_db)
+):
+    query = select(Workflow).where(Workflow.id == workflow_id).options(selectinload(Workflow.steps))
+    result = await db.execute(query)
+    workflow = result.scalar_one_or_none()
+    
+    if not workflow:
+        raise HTTPException(status_code=404, detail="工作流不存在")
+    
+    for old_step in workflow.steps:
+        await db.delete(old_step)
+    
+    new_steps = []
+    for step_data in steps_data:
+        step = WorkflowStep(
+            workflow_id=workflow.id,
+            name=step_data.name,
+            step_order=step_data.step_order,
+            step_type=step_data.step_type,
+            target_task_id=step_data.target_task_id,
+            target_workflow_id=step_data.target_workflow_id,
+            config=step_data.config,
+            input_mapping=step_data.input_mapping,
+            output_mapping=step_data.output_mapping,
+            condition=step_data.condition,
+            loop_config=step_data.loop_config,
+            error_handling=step_data.error_handling,
+            timeout=step_data.timeout
+        )
+        db.add(step)
+        new_steps.append(step)
+    
+    await db.commit()
+    
+    return APIResponse(data=[WorkflowStepResponse.model_validate(s) for s in new_steps])
+
+
+@router.delete("/{workflow_id}/steps/{step_id}", response_model=APIResponse[bool])
+async def delete_workflow_step(
+    workflow_id: int,
+    step_id: int,
+    db: AsyncSession = Depends(get_db)
+):
+    query = select(WorkflowStep).where(
+        WorkflowStep.id == step_id,
+        WorkflowStep.workflow_id == workflow_id
+    )
+    result = await db.execute(query)
+    step = result.scalar_one_or_none()
+    
+    if not step:
+        raise HTTPException(status_code=404, detail="工作流步骤不存在")
+    
+    await db.delete(step)
+    await db.commit()
+    
+    return APIResponse(data=True, message="步骤已删除")

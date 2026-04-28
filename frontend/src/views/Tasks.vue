@@ -63,6 +63,14 @@
             {{ row.timeout }}秒
           </template>
         </el-table-column>
+        <el-table-column prop="max_retries" label="重试次数" width="100">
+          <template #default="{ row }">
+            <el-tag v-if="row.max_retries > 0" type="warning" size="small">
+              最多 {{ row.max_retries }} 次
+            </el-tag>
+            <el-tag v-else type="info" size="small">不重试</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="created_at" label="创建时间" width="180">
           <template #default="{ row }">
             {{ formatTime(row.created_at) }}
@@ -94,13 +102,14 @@
       />
     </el-card>
 
-    <el-dialog v-model="createDialogVisible" :title="isEdit ? '编辑任务' : '新建任务'" width="600px">
-      <el-form :model="taskForm" :rules="taskRules" ref="taskFormRef" label-width="100px">
+    <el-dialog v-model="createDialogVisible" :title="isEdit ? '编辑任务' : '新建任务'" width="650px">
+      <el-form :model="taskForm" :rules="taskRules" ref="taskFormRef" label-width="120px">
+        <el-divider content-position="left">基本信息</el-divider>
         <el-form-item label="任务名称" prop="name">
           <el-input v-model="taskForm.name" placeholder="请输入任务名称" />
         </el-form-item>
         <el-form-item label="描述">
-          <el-input v-model="taskForm.description" type="textarea" placeholder="请输入任务描述" :rows="3" />
+          <el-input v-model="taskForm.description" type="textarea" placeholder="请输入任务描述" :rows="2" />
         </el-form-item>
         <el-form-item label="任务类型" prop="task_type">
           <el-select v-model="taskForm.task_type" placeholder="请选择任务类型" style="width: 100%;">
@@ -114,9 +123,49 @@
           <el-input-number v-model="taskForm.timeout" :min="1" :max="86400" style="width: 100%;" />
           <span style="color: #909399; font-size: 12px;">单位：秒</span>
         </el-form-item>
-        <el-form-item label="重试次数">
+
+        <el-divider content-position="left">失败重试策略</el-divider>
+        <el-form-item label="最大重试次数">
           <el-input-number v-model="taskForm.max_retries" :min="0" :max="10" style="width: 100%;" />
+          <span style="color: #909399; font-size: 12px;">设置为 0 表示不重试</span>
         </el-form-item>
+        <el-form-item label="初始延迟(秒)" v-if="taskForm.max_retries > 0">
+          <el-input-number
+            v-model="taskForm.retry_config.retry_initial_delay"
+            :min="0.1"
+            :max="60"
+            :step="0.5"
+            style="width: 100%;"
+          />
+          <span style="color: #909399; font-size: 12px;">第一次重试前等待的时间</span>
+        </el-form-item>
+        <el-form-item label="最大延迟(秒)" v-if="taskForm.max_retries > 0">
+          <el-input-number
+            v-model="taskForm.retry_config.retry_max_delay"
+            :min="1"
+            :max="3600"
+            style="width: 100%;"
+          />
+          <span style="color: #909399; font-size: 12px;">重试等待时间的上限</span>
+        </el-form-item>
+        <el-form-item label="退避因子" v-if="taskForm.max_retries > 0">
+          <el-input-number
+            v-model="taskForm.retry_config.retry_backoff_factor"
+            :min="1.1"
+            :max="10"
+            :step="0.1"
+            style="width: 100%;"
+          />
+          <span style="color: #909399; font-size: 12px;">每次重试延迟的倍数（建议 2.0）</span>
+        </el-form-item>
+        <el-form-item label="启用抖动" v-if="taskForm.max_retries > 0">
+          <el-switch v-model="taskForm.retry_config.retry_jitter" />
+          <span style="color: #909399; font-size: 12px; margin-left: 8px;">
+            为延迟添加随机值，避免惊群效应
+          </span>
+        </el-form-item>
+
+        <el-divider content-position="left">其他设置</el-divider>
         <el-form-item label="是否启用">
           <el-switch v-model="taskForm.is_active" />
         </el-form-item>
@@ -189,7 +238,14 @@ const taskForm = reactive({
   task_type: 'script',
   is_active: true,
   timeout: 3600,
-  max_retries: 3
+  max_retries: 3,
+  retry_config: {
+    retry_initial_delay: 1.0,
+    retry_max_delay: 60.0,
+    retry_backoff_factor: 2.0,
+    retry_jitter: true
+  },
+  config: null
 })
 
 const taskRules = {
@@ -255,7 +311,14 @@ const showCreateDialog = () => {
     task_type: 'script',
     is_active: true,
     timeout: 3600,
-    max_retries: 3
+    max_retries: 3,
+    retry_config: {
+      retry_initial_delay: 1.0,
+      retry_max_delay: 60.0,
+      retry_backoff_factor: 2.0,
+      retry_jitter: true
+    },
+    config: null
   })
   createDialogVisible.value = true
 }
@@ -263,13 +326,23 @@ const showCreateDialog = () => {
 const editTask = (row) => {
   isEdit.value = true
   selectedTask.value = row
+  
+  const existingConfig = row.config || {}
+  
   Object.assign(taskForm, {
     name: row.name,
     description: row.description || '',
     task_type: row.task_type,
     is_active: row.is_active,
     timeout: row.timeout,
-    max_retries: row.max_retries
+    max_retries: row.max_retries,
+    retry_config: {
+      retry_initial_delay: existingConfig.retry_initial_delay || 1.0,
+      retry_max_delay: existingConfig.retry_max_delay || 60.0,
+      retry_backoff_factor: existingConfig.retry_backoff_factor || 2.0,
+      retry_jitter: existingConfig.retry_jitter !== false
+    },
+    config: existingConfig
   })
   createDialogVisible.value = true
 }
@@ -281,11 +354,28 @@ const saveTask = async () => {
     if (valid) {
       saving.value = true
       try {
+        const existingConfig = taskForm.config || {}
+        const submitData = {
+          name: taskForm.name,
+          description: taskForm.description,
+          task_type: taskForm.task_type,
+          is_active: taskForm.is_active,
+          timeout: taskForm.timeout,
+          max_retries: taskForm.max_retries,
+          config: {
+            ...existingConfig,
+            retry_initial_delay: taskForm.retry_config.retry_initial_delay,
+            retry_max_delay: taskForm.retry_config.retry_max_delay,
+            retry_backoff_factor: taskForm.retry_config.retry_backoff_factor,
+            retry_jitter: taskForm.retry_config.retry_jitter
+          }
+        }
+        
         if (isEdit.value) {
-          await taskApi.update(selectedTask.value.id, taskForm)
+          await taskApi.update(selectedTask.value.id, submitData)
           ElMessage.success('更新成功')
         } else {
-          await taskApi.create(taskForm)
+          await taskApi.create(submitData)
           ElMessage.success('创建成功')
         }
         createDialogVisible.value = false

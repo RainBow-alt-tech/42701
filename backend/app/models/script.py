@@ -1,7 +1,7 @@
 from datetime import datetime
-from typing import Optional, Dict, Any
-from sqlalchemy import String, Text, Integer, Boolean, DateTime, JSON
-from sqlalchemy.orm import Mapped, mapped_column
+from typing import Optional, Dict, Any, List
+from sqlalchemy import String, Text, Integer, Boolean, DateTime, JSON, ForeignKey
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
 
@@ -41,4 +41,10 @@ class Script(Base):
         default=datetime.utcnow,
         onupdate=datetime.utcnow,
         nullable=False
+    )
+
+    versions: Mapped[List["ScriptVersion"]] = relationship(
+        "ScriptVersion",
+        back_populates="script",
+        cascade="all, delete-orphan"
     )

@@ -14,7 +14,9 @@ from app.routers import (
     script_router,
     log_router,
     notification_router,
-    system_router
+    system_router,
+    alert_rule_router,
+    stats_router
 )
 
 
@@ -84,6 +86,8 @@ app.include_router(script_router, prefix="/api/scripts", tags=["脚本管理"])
 app.include_router(log_router, prefix="/api/logs", tags=["日志监控"])
 app.include_router(notification_router, prefix="/api/notifications", tags=["通知管理"])
 app.include_router(system_router, prefix="/api/system", tags=["系统管理"])
+app.include_router(alert_rule_router, prefix="/api/alert-rules", tags=["告警规则"])
+app.include_router(stats_router, prefix="/api/stats", tags=["统计分析"])
 
 
 @app.get("/")

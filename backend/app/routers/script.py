@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Form
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
@@ -8,11 +8,13 @@ from datetime import datetime
 
 from app.database import get_db
 from app.models.script import Script
+from app.models.script_version import ScriptVersion
 from app.schemas.script import (
     ScriptCreate, ScriptUpdate, ScriptResponse, ScriptListResponse,
-    ScriptExecuteRequest
+    ScriptExecuteRequest, ScriptVersionResponse, ScriptVersionCompareResponse
 )
 from app.schemas.common import APIResponse
+from app.services.script_service import ScriptService
 from app.config import settings
 
 router = APIRouter()
@@ -195,13 +197,72 @@ async def upload_script_version(
     
     module_name = f"scripts.{unique_filename.replace('.py', '')}"
     
-    script.filename = file.filename
-    script.file_path = file_path
-    script.file_size = len(content)
-    script.version = version
-    script.module_name = module_name
-    
-    await db.commit()
-    await db.refresh(script)
+    script_service = ScriptService(db)
+    new_version = await script_service.save_new_version(
+        script=script,
+        file_path=file_path,
+        filename=file.filename,
+        file_size=len(content),
+        version=version,
+        entry_point=script.entry_point
+    )
     
     return APIResponse(data=ScriptResponse.model_validate(script), message="脚本版本已更新")
+
+
+@router.get("/{script_id}/versions", response_model=APIResponse[List[ScriptVersionResponse]])
+async def list_script_versions(
+    script_id: int,
+    db: AsyncSession = Depends(get_db)
+):
+    script_service = ScriptService(db)
+    versions = await script_service.get_script_versions(script_id)
+    
+    return APIResponse(data=[ScriptVersionResponse.model_validate(v) for v in versions])
+
+
+@router.post("/{script_id}/versions/{version_id}/rollback", response_model=APIResponse[dict])
+async def rollback_script_version(
+    script_id: int,
+    version_id: int,
+    db: AsyncSession = Depends(get_db)
+):
+    script_service = ScriptService(db)
+    result = await script_service.rollback_to_version(script_id, version_id)
+    
+    if not result["success"]:
+        raise HTTPException(status_code=400, detail=result["error"])
+    
+    return APIResponse(data=result, message=result["message"])
+
+
+@router.get("/{script_id}/versions/compare", response_model=APIResponse[ScriptVersionCompareResponse])
+async def compare_script_versions(
+    script_id: int,
+    version_id1: int = Query(..., ge=1),
+    version_id2: int = Query(..., ge=1),
+    db: AsyncSession = Depends(get_db)
+):
+    script_service = ScriptService(db)
+    result = await script_service.compare_versions(script_id, version_id1, version_id2)
+    
+    return APIResponse(data=ScriptVersionCompareResponse(**result))
+
+
+@router.get("/{script_id}/versions/{version_id}", response_model=APIResponse[ScriptVersionResponse])
+async def get_script_version(
+    script_id: int,
+    version_id: int,
+    db: AsyncSession = Depends(get_db)
+):
+    query = select(ScriptVersion).where(
+        ScriptVersion.id == version_id,
+        ScriptVersion.script_id == script_id
+    )
+    result = await db.execute(query)
+    version = result.scalar_one_or_none()
+    
+    if not version:
+        raise HTTPException(status_code=404, detail="版本不存在")
+    
+    return APIResponse(data=ScriptVersionResponse.model_validate(version))

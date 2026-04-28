@@ -5,6 +5,8 @@ from app.routers.script import router as script_router
 from app.routers.log import router as log_router
 from app.routers.notification import router as notification_router
 from app.routers.system import router as system_router
+from app.routers.alert_rule import router as alert_rule_router
+from app.routers.stats import router as stats_router
 
 __all__ = [
     "task_router",
@@ -13,5 +15,7 @@ __all__ = [
     "script_router",
     "log_router",
     "notification_router",
-    "system_router"
+    "system_router",
+    "alert_rule_router",
+    "stats_router"
 ]

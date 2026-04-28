@@ -58,3 +58,31 @@ class ScriptExecuteRequest(BaseModel):
     script_id: int = Field(..., ge=1)
     input_params: Optional[Dict[str, Any]] = None
     timeout: Optional[int] = Field(None, ge=1)
+
+
+class ScriptVersionResponse(BaseModel):
+    id: int
+    script_id: int
+    version: str
+    filename: str
+    file_path: str
+    file_size: int
+    module_name: Optional[str]
+    entry_point: str
+    parameters: Optional[Dict[str, Any]]
+    variables: Optional[Dict[str, Any]]
+    change_log: Optional[str]
+    is_active: bool
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class ScriptVersionCompareResponse(BaseModel):
+    success: bool
+    version1: Optional[Dict[str, Any]] = None
+    version2: Optional[Dict[str, Any]] = None
+    diff: Optional[List[str]] = None
+    differences: Optional[Dict[str, int]] = None
+    error: Optional[str] = None

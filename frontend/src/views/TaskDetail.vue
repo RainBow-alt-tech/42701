@@ -17,7 +17,10 @@
           {{ task.timeout }} 秒
         </el-descriptions-item>
         <el-descriptions-item label="重试次数">
-          {{ task.max_retries }} 次
+          <el-tag v-if="task.max_retries > 0" type="warning" size="small">
+            最多 {{ task.max_retries }} 次
+          </el-tag>
+          <el-tag v-else type="info" size="small">不重试</el-tag>
         </el-descriptions-item>
         <el-descriptions-item label="创建时间">
           {{ formatTime(task.created_at) }}
@@ -25,6 +28,22 @@
         <el-descriptions-item label="描述" :span="3">
           {{ task.description || '暂无描述' }}
         </el-descriptions-item>
+        <template v-if="task.max_retries > 0 && task.config">
+          <el-descriptions-item label="初始延迟">
+            {{ task.config.retry_initial_delay || 1.0 }} 秒
+          </el-descriptions-item>
+          <el-descriptions-item label="最大延迟">
+            {{ task.config.retry_max_delay || 60.0 }} 秒
+          </el-descriptions-item>
+          <el-descriptions-item label="退避因子">
+            {{ task.config.retry_backoff_factor || 2.0 }}
+          </el-descriptions-item>
+          <el-descriptions-item label="启用抖动">
+            <el-tag :type="task.config.retry_jitter !== false ? 'success' : 'info'" size="small">
+              {{ task.config.retry_jitter !== false ? '是' : '否' }}
+            </el-tag>
+          </el-descriptions-item>
+        </template>
       </el-descriptions>
       <div style="margin-top: 15px;">
         <el-button type="primary" @click="runTask">
@@ -81,6 +100,14 @@
             <el-table-column prop="trigger_type" label="触发方式" width="100">
               <template #default="{ row }">
                 {{ getTriggerTypeText(row.trigger_type) }}
+              </template>
+            </el-table-column>
+            <el-table-column prop="retry_count" label="重试次数" width="100">
+              <template #default="{ row }">
+                <el-tag v-if="row.retry_count > 0" type="warning" size="small">
+                  {{ row.retry_count }} 次
+                </el-tag>
+                <span v-else>-</span>
               </template>
             </el-table-column>
             <el-table-column prop="duration_seconds" label="耗时(秒)" width="100">

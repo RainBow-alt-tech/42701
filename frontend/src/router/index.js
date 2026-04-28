@@ -48,6 +48,12 @@ const routes = [
     name: 'Notifications',
     component: () => import('@/views/Notifications.vue'),
     meta: { title: '通知管理' }
+  },
+  {
+    path: '/alert-rules',
+    name: 'AlertRules',
+    component: () => import('@/views/AlertRules.vue'),
+    meta: { title: '告警规则' }
   }
 ]
 
