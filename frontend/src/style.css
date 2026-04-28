@@ -1,0 +1,76 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body, #app {
+  height: 100%;
+  font-family: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', '微软雅黑', Arial, sans-serif;
+  background-color: #f5f7fa;
+}
+
+.el-menu {
+  border-right: none !important;
+}
+
+.el-card {
+  border-radius: 8px;
+  border: none;
+}
+
+.el-table {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.status-pending {
+  color: #909399;
+}
+
+.status-running {
+  color: #409eff;
+}
+
+.status-success {
+  color: #67c23a;
+}
+
+.status-failed {
+  color: #f56c6c;
+}
+
+.status-cancelled {
+  color: #e6a23c;
+}
+
+.status-timeout {
+  color: #f56c6c;
+}
+
+.dashboard-card {
+  text-align: center;
+  padding: 20px;
+}
+
+.dashboard-card .count {
+  font-size: 32px;
+  font-weight: bold;
+  margin: 10px 0;
+}
+
+.dashboard-card .label {
+  color: #909399;
+  font-size: 14px;
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
